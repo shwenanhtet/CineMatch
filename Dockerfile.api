@@ -6,4 +6,7 @@ RUN apk add --no-cache postgresql-dev \
     && apk add --no-cache libpq
 
 WORKDIR /var/www/html
-CMD ["php", "-S", "0.0.0.0:80", "-t", "/var/www/html"]
+COPY cinematch-api /var/www/html/cinematch-api
+
+ENV PHP_CLI_SERVER_WORKERS=4
+CMD ["sh", "-c", "php -S 0.0.0.0:${PORT:-80} -t /var/www/html"]

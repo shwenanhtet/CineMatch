@@ -168,6 +168,34 @@ C:\xampp\htdocs\
 
 ---
 
+## Production Deployment (Railway + Cloudflare Workers + Supabase)
+
+### 1. Backend on Railway (`Dockerfile.api` + `railway.json`)
+
+`railway.json` is preconfigured to build `Dockerfile.api` and health-check `/cinematch-api/health.php`.
+
+1. Create a new Railway project from this GitHub repository.
+2. Add these **Variables** on the Railway service:
+   - `DATABASE_URL` — Supabase Supavisor IPv4 Transaction Pooler URI (`port 6543`, `sslmode=require`)
+   - `CORS_ORIGIN` — your Cloudflare Workers URL (e.g. `https://cinematch.<subdomain>.workers.dev`, no trailing slash)
+   - `COOKIE_SAMESITE=None`
+   - `COOKIE_SECURE=1`
+3. Under **Settings → Networking**, click **Generate Domain** and verify `https://<your-api>.up.railway.app/cinematch-api/health.php`.
+
+### 2. Frontend on Cloudflare Workers
+
+`npm run build` outputs a Cloudflare Workers bundle (`.output/server/wrangler.json` + `.wrangler/deploy/config.json`).
+
+1. In **Cloudflare Dashboard → Workers & Pages → Create application → Connect to Git**, select this repository.
+2. Set **Build command** to `npm run build` and **Deploy command** to `npx wrangler deploy`.
+3. Add **Build variables** (required at build time for Vite):
+   - `VITE_API_BASE_URL=https://<your-api>.up.railway.app/cinematch-api`
+   - `VITE_SUPABASE_URL=https://<project-ref>.supabase.co`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY=<publishable-key>`
+4. Deploy, then set `CORS_ORIGIN` on Railway to the generated `https://cinematch.<subdomain>.workers.dev` URL.
+
+---
+
 ## Demo Credentials
 
 | Role  | Email                  | Password   |

@@ -2,6 +2,26 @@
 declare(strict_types=1);
 
 /**
+ * Read an environment variable and strip optional surrounding quotes
+ * (handles quoted .env values pasted into Railway or passed via docker --env-file).
+ */
+function env_value(string $key, ?string $default = null): ?string {
+    $val = getenv($key);
+    if ($val === false) {
+        return $default;
+    }
+    $val = trim((string)$val);
+    if (strlen($val) >= 2) {
+        $first = $val[0];
+        $last = $val[strlen($val) - 1];
+        if (($first === '"' && $last === '"') || ($first === "'" && $last === "'")) {
+            $val = substr($val, 1, -1);
+        }
+    }
+    return $val;
+}
+
+/**
  * Supabase PostgreSQL connection helper via PDO (pdo_pgsql).
  *
  * Configure either DATABASE_URL (standard Supabase pooler connection URI)
@@ -9,7 +29,7 @@ declare(strict_types=1);
  * environment variables.
  */
 function db_config(): array {
-    $databaseUrl = getenv('DATABASE_URL') ?: '';
+    $databaseUrl = env_value('DATABASE_URL', '') ?? '';
     if ($databaseUrl !== '') {
         $parts = parse_url($databaseUrl);
         if (is_array($parts) && !empty($parts['host'])) {
@@ -23,18 +43,18 @@ function db_config(): array {
                 'name' => isset($parts['path']) ? ltrim($parts['path'], '/') : 'postgres',
                 'user' => isset($parts['user']) ? rawurldecode($parts['user']) : 'postgres',
                 'pass' => isset($parts['pass']) ? rawurldecode($parts['pass']) : '',
-                'sslmode' => (string)($query['sslmode'] ?? (getenv('DB_SSLMODE') ?: 'require')),
+                'sslmode' => (string)($query['sslmode'] ?? (env_value('DB_SSLMODE', 'require') ?: 'require')),
             ];
         }
     }
 
     return [
-        'host' => getenv('DB_HOST') ?: '127.0.0.1',
-        'port' => getenv('DB_PORT') ?: '5432',
-        'name' => getenv('DB_NAME') ?: 'postgres',
-        'user' => getenv('DB_USER') ?: 'postgres',
-        'pass' => getenv('DB_PASS') !== false ? getenv('DB_PASS') : '',
-        'sslmode' => getenv('DB_SSLMODE') ?: 'require',
+        'host' => env_value('DB_HOST', '127.0.0.1') ?: '127.0.0.1',
+        'port' => env_value('DB_PORT', '5432') ?: '5432',
+        'name' => env_value('DB_NAME', 'postgres') ?: 'postgres',
+        'user' => env_value('DB_USER', 'postgres') ?: 'postgres',
+        'pass' => env_value('DB_PASS', '') ?? '',
+        'sslmode' => env_value('DB_SSLMODE', 'require') ?: 'require',
     ];
 }
 
@@ -45,9 +65,9 @@ function db(): PDO {
     }
 
     $cfg = db_config();
-    $emulateEnv = getenv('DB_EMULATE_PREPARES');
+    $emulateEnv = env_value('DB_EMULATE_PREPARES');
     // Supavisor transaction pooler (port 6543) does not support server-side prepared statements.
-    $emulatePrepares = $emulateEnv !== false
+    $emulatePrepares = $emulateEnv !== null
         ? in_array(strtolower($emulateEnv), ['1', 'true', 'yes'], true)
         : ((string)$cfg['port'] === '6543');
 

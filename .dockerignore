@@ -1,6 +1,11 @@
 node_modules
 .git
 .tanstack
+.wrangler
+.lovable
+.env
+.env.supabase
+*.local
 dist
 .output
 npm-debug.log*
