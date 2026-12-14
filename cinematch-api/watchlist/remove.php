@@ -1,0 +1,1 @@
+<?php require_once __DIR__.'/../bootstrap.php';$u=require_login();$d=input();$id=(int)($d['movie_id']??0);$s=db()->prepare('DELETE FROM watchlist WHERE user_id=? AND movie_id=?');$s->execute([$u['user_id'],$id]);json_response(['success'=>true,'message'=>'Removed from Watch Later.']);

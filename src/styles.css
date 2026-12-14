@@ -1,0 +1,202 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * CineMatch design system — cinema dark theme with gold accent.
+ * All colors are oklch semantic tokens. Never hardcode colors in components.
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --font-display: "Bebas Neue", "Arial Narrow", sans-serif;
+  --font-sans: "Barlow", system-ui, sans-serif;
+}
+
+:root {
+  --radius: 0.5rem;
+
+  --background: oklch(0.16 0.015 265);
+  --foreground: oklch(0.96 0.005 90);
+
+  --card: oklch(0.21 0.018 265);
+  --card-foreground: oklch(0.96 0.005 90);
+
+  --popover: oklch(0.19 0.018 265);
+  --popover-foreground: oklch(0.96 0.005 90);
+
+  --primary: oklch(0.82 0.15 88);
+  --primary-foreground: oklch(0.18 0.02 265);
+
+  --secondary: oklch(0.27 0.02 265);
+  --secondary-foreground: oklch(0.95 0.005 90);
+
+  --muted: oklch(0.25 0.018 265);
+  --muted-foreground: oklch(0.68 0.02 265);
+
+  --accent: oklch(0.72 0.17 30);
+  --accent-foreground: oklch(0.98 0.005 90);
+
+  --destructive: oklch(0.6 0.22 25);
+  --destructive-foreground: oklch(0.98 0.005 90);
+
+  --success: oklch(0.68 0.16 155);
+  --success-foreground: oklch(0.17 0.02 265);
+
+  --border: oklch(0.3 0.02 265);
+  --input: oklch(0.3 0.02 265);
+  --ring: oklch(0.82 0.15 88);
+
+  --chart-1: oklch(0.82 0.15 88);
+  --chart-2: oklch(0.72 0.17 30);
+  --chart-3: oklch(0.68 0.16 155);
+  --chart-4: oklch(0.7 0.13 240);
+  --chart-5: oklch(0.75 0.14 320);
+
+  --sidebar: oklch(0.19 0.018 265);
+  --sidebar-foreground: oklch(0.96 0.005 90);
+  --sidebar-primary: oklch(0.82 0.15 88);
+  --sidebar-primary-foreground: oklch(0.18 0.02 265);
+  --sidebar-accent: oklch(0.27 0.02 265);
+  --sidebar-accent-foreground: oklch(0.95 0.005 90);
+  --sidebar-border: oklch(0.3 0.02 265);
+  --sidebar-ring: oklch(0.82 0.15 88);
+
+  --gradient-hero: linear-gradient(
+    115deg,
+    oklch(0.16 0.015 265) 0%,
+    oklch(0.2 0.03 300) 55%,
+    oklch(0.24 0.05 40) 100%
+  );
+  --gradient-gold: linear-gradient(100deg, oklch(0.86 0.15 95), oklch(0.74 0.16 62));
+  --gradient-poster-fallback: linear-gradient(
+    160deg,
+    oklch(0.28 0.03 265),
+    oklch(0.2 0.02 300)
+  );
+  --shadow-card: 0 18px 40px -20px oklch(0.05 0.02 265 / 0.9);
+  --shadow-gold: 0 12px 34px -14px oklch(0.82 0.15 88 / 0.45);
+}
+
+/* The app is dark-first; .dark mirrors :root so shadcn dark variants stay consistent. */
+.dark {
+  --background: oklch(0.16 0.015 265);
+  --foreground: oklch(0.96 0.005 90);
+  --card: oklch(0.21 0.018 265);
+  --card-foreground: oklch(0.96 0.005 90);
+  --popover: oklch(0.19 0.018 265);
+  --popover-foreground: oklch(0.96 0.005 90);
+  --primary: oklch(0.82 0.15 88);
+  --primary-foreground: oklch(0.18 0.02 265);
+  --secondary: oklch(0.27 0.02 265);
+  --secondary-foreground: oklch(0.95 0.005 90);
+  --muted: oklch(0.25 0.018 265);
+  --muted-foreground: oklch(0.68 0.02 265);
+  --accent: oklch(0.72 0.17 30);
+  --accent-foreground: oklch(0.98 0.005 90);
+  --destructive: oklch(0.6 0.22 25);
+  --destructive-foreground: oklch(0.98 0.005 90);
+  --border: oklch(0.3 0.02 265);
+  --input: oklch(0.3 0.02 265);
+  --ring: oklch(0.82 0.15 88);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
+  }
+}
+
+@utility hero-surface {
+  background-image: var(--gradient-hero);
+}
+
+@utility gold-surface {
+  background-image: var(--gradient-gold);
+  color: var(--color-primary-foreground);
+}
+
+@utility poster-fallback {
+  background-image: var(--gradient-poster-fallback);
+}
+
+@utility card-elevated {
+  box-shadow: var(--shadow-card);
+}
+
+@utility glow-gold {
+  box-shadow: var(--shadow-gold);
+}
+
+@utility text-gradient-gold {
+  background-image: var(--gradient-gold);
+  background-clip: text;
+  color: transparent;
+}
+
+@utility scroll-row {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 0.75rem;
+  scrollbar-width: thin;
+}

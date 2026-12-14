@@ -1,0 +1,11 @@
+<?php require_once __DIR__.'/../bootstrap.php';
+if ($_SERVER['REQUEST_METHOD']!=='POST') json_response(['success'=>false,'message'=>'Method not allowed.'],405);
+$d=input(); $username=clean_string($d['username']??'',50); $email=strtolower(clean_string($d['email']??'',120)); $password=(string)($d['password']??''); $confirm=(string)($d['confirm_password']??'');
+if ($username==='') json_response(['success'=>false,'message'=>'Username is required.'],422);
+if (!filter_var($email,FILTER_VALIDATE_EMAIL)) json_response(['success'=>false,'message'=>'Invalid email format.'],422);
+if (strlen($password)<6) json_response(['success'=>false,'message'=>'Password must be at least six characters.'],422);
+if ($password!==$confirm) json_response(['success'=>false,'message'=>'Passwords do not match.'],422);
+$pdo=db(); $s=$pdo->prepare('SELECT user_id FROM users WHERE LOWER(email)=LOWER(?) OR LOWER(username)=LOWER(?)'); $s->execute([$email,$username]);
+if($s->fetch()) json_response(['success'=>false,'message'=>'Username or email already exists.'],409);
+$hash=password_hash($password,PASSWORD_DEFAULT); $s=$pdo->prepare('INSERT INTO users(username,email,password_hash,role,is_banned) VALUES(?,?,?,\'user\',FALSE)'); $s->execute([$username,$email,$hash]);
+json_response(['success'=>true,'message'=>'Registration successful. You can now log in.']);
