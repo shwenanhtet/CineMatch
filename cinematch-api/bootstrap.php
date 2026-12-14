@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/cloudinary.php';
 
 // Cookie settings: support SameSite=None + Secure for cross-site HTTPS deployments
 // (e.g. Cloudflare Workers frontend -> Railway PHP API) while keeping Lax on localhost HTTP.

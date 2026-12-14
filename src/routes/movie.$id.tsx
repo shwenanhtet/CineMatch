@@ -165,6 +165,7 @@ function MovieDetailPage() {
           <Poster
             src={movie.poster_url}
             alt={`${movie.title} poster`}
+            width={800}
             className="card-elevated aspect-[2/3] w-full rounded-lg md:w-[260px]"
           />
           <div>
@@ -203,7 +204,9 @@ function MovieDetailPage() {
               ) : null}
             </div>
 
-            <p className="mt-5 max-w-3xl text-sm leading-relaxed text-foreground/90">{movie.plot}</p>
+            <p className="mt-5 max-w-3xl text-sm leading-relaxed text-foreground/90">
+              {movie.plot}
+            </p>
             <p className="mt-3 text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">Cast: </span>
               {movie.cast_list}
@@ -324,7 +327,9 @@ function MovieDetailPage() {
               }}
             >
               <div>
-                <Label className="text-xs uppercase text-muted-foreground">Rating (1.0 – 10.0)</Label>
+                <Label className="text-xs uppercase text-muted-foreground">
+                  Rating (1.0 – 10.0)
+                </Label>
                 <Select value={rating} onValueChange={setRating}>
                   <SelectTrigger className="mt-1.5">
                     <SelectValue placeholder="Select a rating" />

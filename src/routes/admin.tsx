@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { CloudUpload, Loader2, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { api, ApiError, type Role } from "@/lib/api";
+import { api, ApiError, type Movie, type Role } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { isCloudinaryUrl } from "@/lib/cloudinary";
+import { Poster } from "@/components/Poster";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +26,7 @@ const blank = {
   cast_list: "",
   plot: "",
   poster_url: "",
+  poster_public_id: "",
   trailer_url: "",
   trending: false,
 };
@@ -43,6 +47,7 @@ function AdminPage() {
   const movieDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [form, setForm] = useState(blank);
   const [editing, setEditing] = useState<number | null>(null);
+  const posterFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Debounced movie search
   const handleMovieSearchChange = (value: string) => {
@@ -82,7 +87,7 @@ function AdminPage() {
       api.listMovies({
         limit: ADMIN_MOVIES_PER_PAGE,
         sort: "title",
-        search: movieSearchQuery || undefined,
+        ...(movieSearchQuery ? { search: movieSearchQuery } : {}),
         page: moviePage,
       }),
     enabled: isAdmin,
@@ -111,8 +116,7 @@ function AdminPage() {
       void qc.invalidateQueries({ queryKey: ["movies"] });
       void qc.invalidateQueries({ queryKey: ["adminStats"] });
     },
-    onError: (e) =>
-      toast.error(e instanceof ApiError ? e.message : "Unable to save movie."),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Unable to save movie."),
   });
 
   const del = useMutation({
@@ -124,6 +128,31 @@ function AdminPage() {
       void qc.invalidateQueries({ queryKey: ["adminStats"] });
     },
     onError: (e) => toast.error(e.message),
+  });
+
+  const applyUploadedPoster = (d: {
+    message: string;
+    poster_url: string;
+    poster_public_id: string;
+  }) => {
+    setForm((prev) => ({
+      ...prev,
+      poster_url: d.poster_url,
+      poster_public_id: d.poster_public_id,
+    }));
+    toast.success(d.message);
+  };
+
+  const uploadPosterFile = useMutation({
+    mutationFn: (file: File) => api.uploadPosterFile(file, editing ?? undefined),
+    onSuccess: applyUploadedPoster,
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Unable to upload poster."),
+  });
+
+  const uploadPosterUrl = useMutation({
+    mutationFn: (imageUrl: string) => api.uploadPosterUrl(imageUrl, editing ?? undefined),
+    onSuccess: applyUploadedPoster,
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Unable to import poster URL."),
   });
 
   const userAct = useMutation({
@@ -167,14 +196,12 @@ function AdminPage() {
       </div>
     );
 
-  if (stats.isError)
+  if (stats.isError || !stats.data)
     return (
       <div className="mx-auto max-w-7xl px-4 py-10">
         <ErrorState
           message={
-            stats.error instanceof ApiError
-              ? stats.error.message
-              : "Unable to load dashboard."
+            stats.error instanceof ApiError ? stats.error.message : "Unable to load dashboard."
           }
         />
       </div>
@@ -187,7 +214,7 @@ function AdminPage() {
   const userRows = users.data?.users ?? [];
   const reviewRows = reviews.data?.reviews ?? [];
 
-  const startEdit = (m: any) => {
+  const startEdit = (m: Movie) => {
     setEditing(m.movie_id);
     setForm({
       title: m.title,
@@ -198,6 +225,7 @@ function AdminPage() {
       cast_list: m.cast_list,
       plot: m.plot,
       poster_url: m.poster_url ?? "",
+      poster_public_id: m.poster_public_id ?? "",
       trailer_url: m.trailer_url ?? "",
       trending: !!m.trending,
     });
@@ -227,10 +255,7 @@ function AdminPage() {
             ["Avg rating", s.average_rating.toFixed(1)],
           ] as const
         ).map(([l, v]) => (
-          <div
-            key={String(l)}
-            className="rounded-lg border border-border bg-card p-4"
-          >
+          <div key={String(l)} className="rounded-lg border border-border bg-card p-4">
             <p className="text-xs uppercase text-muted-foreground">{l}</p>
             <p className="mt-1 text-2xl font-semibold text-primary">{v}</p>
           </div>
@@ -270,25 +295,19 @@ function AdminPage() {
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{m.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {m.genre} · {m.release_year} ·{" "}
-                      {m.average_rating.toFixed(1)}/10
+                      {m.genre} · {m.release_year} · {m.average_rating.toFixed(1)}/10
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => startEdit(m)}
-                    >
+                    <Button size="sm" variant="outline" onClick={() => startEdit(m)}>
                       Edit
                     </Button>
                     <Button
                       size="sm"
                       variant="destructive"
                       onClick={() =>
-                        window.confirm(
-                          "Delete this movie and its ratings/reviews?"
-                        ) && del.mutate(m.movie_id)
+                        window.confirm("Delete this movie and its ratings/reviews?") &&
+                        del.mutate(m.movie_id)
                       }
                     >
                       Delete
@@ -313,9 +332,7 @@ function AdminPage() {
               save.mutate();
             }}
           >
-            <h3 className="text-2xl">
-              {editing ? "Edit Movie" : "Add Movie"}
-            </h3>
+            <h3 className="text-2xl">{editing ? "Edit Movie" : "Add Movie"}</h3>
             {(
               [
                 ["title", "Title"],
@@ -324,8 +341,6 @@ function AdminPage() {
                 ["runtime", "Runtime (minutes)"],
                 ["director", "Director"],
                 ["cast_list", "Cast"],
-                ["poster_url", "Poster URL"],
-                ["trailer_url", "Trailer URL"],
               ] as const
             ).map(([k, l]) => (
               <div key={k}>
@@ -336,6 +351,104 @@ function AdminPage() {
                 />
               </div>
             ))}
+
+            <div className="space-y-2 rounded-md border border-border bg-background/50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label>Poster (Cloudinary)</Label>
+                {form.poster_url ? (
+                  <Badge variant={isCloudinaryUrl(form.poster_url) ? "default" : "secondary"}>
+                    {isCloudinaryUrl(form.poster_url) ? "Cloudinary" : "External URL"}
+                  </Badge>
+                ) : null}
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Poster
+                  src={form.poster_url}
+                  alt={form.title ? `${form.title} poster preview` : "Poster preview"}
+                  width={240}
+                  className="h-24 w-16 shrink-0 rounded border border-border"
+                />
+                <div className="flex flex-1 flex-col gap-2">
+                  <input
+                    ref={posterFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) uploadPosterFile.mutate(file);
+                    }}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      disabled={uploadPosterFile.isPending || uploadPosterUrl.isPending}
+                      onClick={() => posterFileInputRef.current?.click()}
+                    >
+                      {uploadPosterFile.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CloudUpload className="h-3.5 w-3.5" />
+                      )}
+                      {uploadPosterFile.isPending ? "Uploading..." : "Upload image"}
+                    </Button>
+                    {form.poster_url ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="gap-1 text-muted-foreground"
+                        onClick={() => setForm({ ...form, poster_url: "", poster_public_id: "" })}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Clear
+                      </Button>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    JPG, PNG, WebP, GIF or AVIF (max 10 MB). External URLs auto-mirror to Cloudinary
+                    on save.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                <Input
+                  placeholder="https://... (uploaded URL or paste external URL)"
+                  value={form.poster_url}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      poster_url: e.target.value,
+                      poster_public_id: "",
+                    })
+                  }
+                />
+                {form.poster_url && !isCloudinaryUrl(form.poster_url) ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={uploadPosterUrl.isPending || uploadPosterFile.isPending}
+                    onClick={() => uploadPosterUrl.mutate(form.poster_url)}
+                  >
+                    {uploadPosterUrl.isPending ? "Importing..." : "Mirror"}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+
+            <div>
+              <Label>Trailer URL</Label>
+              <Input
+                value={form.trailer_url}
+                onChange={(e) => setForm({ ...form, trailer_url: e.target.value })}
+              />
+            </div>
             <div>
               <Label>Plot</Label>
               <Textarea
@@ -348,19 +461,15 @@ function AdminPage() {
               <input
                 type="checkbox"
                 checked={form.trending}
-                onChange={(e) =>
-                  setForm({ ...form, trending: e.target.checked })
-                }
+                onChange={(e) => setForm({ ...form, trending: e.target.checked })}
               />{" "}
               Trending
             </label>
             <div className="flex gap-2">
-              <Button disabled={save.isPending}>
-                {save.isPending
-                  ? "Saving..."
-                  : editing
-                    ? "Update movie"
-                    : "Create movie"}
+              <Button
+                disabled={save.isPending || uploadPosterFile.isPending || uploadPosterUrl.isPending}
+              >
+                {save.isPending ? "Saving..." : editing ? "Update movie" : "Create movie"}
               </Button>
               {editing ? (
                 <Button
@@ -405,14 +514,10 @@ function AdminPage() {
                 <tr key={u.user_id} className="border-t border-border">
                   <td className="p-3">
                     {u.username}
-                    <div className="text-xs text-muted-foreground">
-                      {u.email}
-                    </div>
+                    <div className="text-xs text-muted-foreground">{u.email}</div>
                   </td>
                   <td className="p-3">{u.role}</td>
-                  <td className="p-3">
-                    {u.is_banned ? "Banned" : "Active"}
-                  </td>
+                  <td className="p-3">{u.is_banned ? "Banned" : "Active"}</td>
                   <td className="p-3">
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -434,9 +539,7 @@ function AdminPage() {
                           userAct.mutate({
                             user_id: u.user_id,
                             action: "role",
-                            role: (u.role === "admin"
-                              ? "user"
-                              : "admin") as Role,
+                            role: (u.role === "admin" ? "user" : "admin") as Role,
                           })
                         }
                       >
@@ -456,10 +559,7 @@ function AdminPage() {
         <h2 className="text-3xl">Review Moderation</h2>
         <div className="mt-4 space-y-3">
           {reviewRows.map((r) => (
-            <article
-              key={r.review_id}
-              className="rounded-lg border border-border bg-card p-4"
-            >
+            <article key={r.review_id} className="rounded-lg border border-border bg-card p-4">
               <div className="flex flex-wrap justify-between gap-2">
                 <div>
                   <b>{r.username}</b> reviewed{" "}
@@ -471,20 +571,15 @@ function AdminPage() {
                     {r.movie_title}
                   </Link>
                 </div>
-                <span className="text-primary">
-                  {r.rating.toFixed(1)}/10
-                </span>
+                <span className="text-primary">{r.rating.toFixed(1)}/10</span>
               </div>
-              {r.review_text && (
-                <p className="mt-2 text-sm">{r.review_text}</p>
-              )}
+              {r.review_text && <p className="mt-2 text-sm">{r.review_text}</p>}
               <Button
                 className="mt-3"
                 size="sm"
                 variant="destructive"
                 onClick={() =>
-                  window.confirm("Delete this review?") &&
-                  reviewDel.mutate(r.review_id)
+                  window.confirm("Delete this review?") && reviewDel.mutate(r.review_id)
                 }
               >
                 Delete review

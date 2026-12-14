@@ -177,7 +177,8 @@ C:\xampp\htdocs\
 1. Create a new Railway project from this GitHub repository.
 2. Add these **Variables** on the Railway service:
    - `DATABASE_URL` — Supabase Supavisor IPv4 Transaction Pooler URI (`port 6543`, `sslmode=require`)
-   - `CORS_ORIGIN` — your Cloudflare Workers URL (e.g. `https://cinematch.<subdomain>.workers.dev`, no trailing slash)
+   - `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, optional `CLOUDINARY_FOLDER=cinematch/posters`)
+   - `CORS_ORIGIN` — your Cloudflare Workers URL (e.g. `https://shwenanhtet-cinematch.<subdomain>.workers.dev`, no trailing slash)
    - `COOKIE_SAMESITE=None`
    - `COOKIE_SECURE=1`
 3. Under **Settings → Networking**, click **Generate Domain** and verify `https://<your-api>.up.railway.app/cinematch-api/health.php`.
@@ -226,6 +227,7 @@ C:\xampp\htdocs\
 | POST   | `/movies/create.php`    | Create a movie (admin only)          |
 | POST   | `/movies/update.php`    | Update a movie (admin only)          |
 | POST   | `/movies/delete.php`    | Delete a movie (admin only)          |
+| POST   | `/movies/upload_poster.php` | Upload file or mirror URL to Cloudinary (admin only) |
 
 ### Reviews & Ratings
 

@@ -1,20 +1,28 @@
 import { Film } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { optimizePosterUrl } from "@/lib/cloudinary";
 import { cn } from "@/lib/utils";
 
 export function Poster({
   src,
   alt,
   className,
+  width = 600,
 }: {
   src?: string | null | undefined;
   alt: string;
   className?: string | undefined;
+  width?: number | undefined;
 }) {
   const [failed, setFailed] = useState(false);
+  const resolvedSrc = optimizePosterUrl(src, width);
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedSrc]);
+
+  if (!resolvedSrc || failed) {
     return (
       <div
         className={cn(
@@ -30,7 +38,7 @@ export function Poster({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}

@@ -7,7 +7,7 @@
  * Override the base URL with VITE_API_BASE_URL in .env if your PHP API runs on another host/port.
  */
 export const API_BASE_URL: string =
-  (import.meta.env['VITE_API_BASE_URL'] as string | undefined)?.replace(/\/$/, "") ||
+  (import.meta.env["VITE_API_BASE_URL"] as string | undefined)?.replace(/\/$/, "") ||
   "http://localhost/cinematch-api";
 
 export type Role = "user" | "admin";
@@ -36,6 +36,7 @@ export interface Movie {
   cast_list: string;
   plot: string;
   poster_url: string;
+  poster_public_id?: string | null;
   trailer_url: string;
   trending: boolean;
   average_rating: number;
@@ -81,31 +82,7 @@ export class ApiError extends Error {
 
 type Json = Record<string, unknown>;
 
-async function request<T>(
-  path: string,
-  options: { method?: string; body?: Json; params?: Record<string, string | number | undefined> } = {},
-): Promise<T> {
-  const url = new URL(`${API_BASE_URL}${path}`);
-  for (const [key, value] of Object.entries(options.params ?? {})) {
-    if (value !== undefined && value !== "" && value !== null) {
-      url.searchParams.set(key, String(value));
-    }
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(url.toString(), {
-      method: options.method ?? "GET",
-      credentials: "include",
-      headers: options.body ? { "Content-Type": "application/json" } : {},
-      body: options.body ? JSON.stringify(options.body) : null,
-    });
-  } catch {
-    throw new ApiError(
-      "Unable to connect to server. Make sure the PHP API and Supabase connection are configured and running.",
-    );
-  }
-
+async function parseApiResponse<T>(response: Response): Promise<T> {
   const text = await response.text();
   let payload: { success?: boolean; message?: string } & Json = {};
   try {
@@ -124,6 +101,46 @@ async function request<T>(
   }
 
   return payload as T;
+}
+
+async function request<T>(
+  path: string,
+  options: {
+    method?: string;
+    body?: Json | FormData;
+    params?: Record<string, string | number | undefined>;
+  } = {},
+): Promise<T> {
+  const url = new URL(`${API_BASE_URL}${path}`);
+  for (const [key, value] of Object.entries(options.params ?? {})) {
+    if (value !== undefined && value !== "" && value !== null) {
+      url.searchParams.set(key, String(value));
+    }
+  }
+
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+  const headers: Record<string, string> =
+    options.body && !isFormData ? { "Content-Type": "application/json" } : {};
+
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: options.method ?? "GET",
+      credentials: "include",
+      headers,
+      body: options.body
+        ? isFormData
+          ? (options.body as FormData)
+          : JSON.stringify(options.body)
+        : null,
+    });
+  } catch {
+    throw new ApiError(
+      "Unable to connect to server. Make sure the PHP API and Supabase connection are configured and running.",
+    );
+  }
+
+  return parseApiResponse<T>(response);
 }
 
 export interface MovieListFilters {
@@ -149,8 +166,12 @@ export interface MovieListResponse {
 
 export const api = {
   /* ---------------- auth ---------------- */
-  register: (body: { username: string; email: string; password: string; confirm_password: string }) =>
-    request<{ success: true; message: string }>("/auth/register.php", { method: "POST", body }),
+  register: (body: {
+    username: string;
+    email: string;
+    password: string;
+    confirm_password: string;
+  }) => request<{ success: true; message: string }>("/auth/register.php", { method: "POST", body }),
 
   login: (body: { email: string; password: string }) =>
     request<{ success: true; user: User }>("/auth/login.php", { method: "POST", body }),
@@ -161,20 +182,17 @@ export const api = {
 
   /* ---------------- movies ---------------- */
   listMovies: (filters: MovieListFilters = {}) =>
-    request<MovieListResponse>(
-      "/movies/list.php",
-      {
-        params: {
-          search: filters.search,
-          genre: filters.genre,
-          year: filters.year,
-          sort: filters.sort,
-          trending: filters.trending ? 1 : undefined,
-          limit: filters.limit,
-          page: filters.page,
-        },
+    request<MovieListResponse>("/movies/list.php", {
+      params: {
+        search: filters.search,
+        genre: filters.genre,
+        year: filters.year,
+        sort: filters.sort,
+        trending: filters.trending ? 1 : undefined,
+        limit: filters.limit,
+        page: filters.page,
       },
-    ),
+    }),
 
   getMovie: (id: number | string) =>
     request<{ success: true; movie: Movie; reviews: Review[] }>("/movies/get.php", {
@@ -196,6 +214,35 @@ export const api = {
       body: { movie_id },
     }),
 
+  uploadPosterFile: (file: File, movieId?: number) => {
+    const fd = new FormData();
+    fd.append("poster", file);
+    if (movieId && movieId > 0) fd.append("movie_id", String(movieId));
+    return request<{
+      success: true;
+      message: string;
+      poster_url: string;
+      poster_public_id: string;
+    }>("/movies/upload_poster.php", {
+      method: "POST",
+      body: fd,
+    });
+  },
+
+  uploadPosterUrl: (imageUrl: string, movieId?: number) =>
+    request<{
+      success: true;
+      message: string;
+      poster_url: string;
+      poster_public_id: string;
+    }>("/movies/upload_poster.php", {
+      method: "POST",
+      body: {
+        image_url: imageUrl,
+        ...(movieId && movieId > 0 ? { movie_id: movieId } : {}),
+      },
+    }),
+
   /* ---------------- reviews & ratings ---------------- */
   listReviews: (params: { movie_id?: number; user_id?: number; search?: string } = {}) =>
     request<{ success: true; reviews: Review[] }>("/reviews/list.php", { params }),
@@ -213,8 +260,7 @@ export const api = {
     }),
 
   /* ---------------- watchlist ---------------- */
-  listWatchlist: () =>
-    request<{ success: true; movies: Movie[] }>("/watchlist/list.php"),
+  listWatchlist: () => request<{ success: true; movies: Movie[] }>("/watchlist/list.php"),
 
   addToWatchlist: (movie_id: number) =>
     request<{ success: true; message: string }>("/watchlist/add.php", {
