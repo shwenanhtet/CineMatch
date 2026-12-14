@@ -17,6 +17,7 @@ dist-ssr
 *.local
 .env
 .env.supabase
+.env.production
 
 # Wrangler / Cloudflare
 .wrangler/
